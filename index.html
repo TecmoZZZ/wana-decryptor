@@ -371,12 +371,12 @@
   function say(m) { document.getElementById('toastmsg').textContent = m; document.getElementById('toast').style.display = 'block'; }
   function hide() { document.getElementById('toast').style.display = 'none'; }
 
-  // scale down on small screens
+  // scale up or down so the window fills the browser edge to edge
   function fit() {
     var w = document.getElementById('win');
     w.style.transform = '';
-    var s = Math.min(1, (window.innerWidth - 8) / w.offsetWidth, (window.innerHeight - 8) / w.offsetHeight);
-    if (s < 1) w.style.transform = 'scale(' + s + ')';
+    var s = Math.min((window.innerWidth - 2) / w.offsetWidth, (window.innerHeight - 2) / w.offsetHeight);
+    w.style.transform = 'scale(' + s + ')';
   }
   window.addEventListener('resize', fit); fit();
 </script>
