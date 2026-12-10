@@ -255,6 +255,7 @@
 <script>
   // Restarts by itself when it hits zero, like promo countdowns
   // Each visitor gets their own countdown, starting on their first visit (saved in their browser)
+  // First visit starts from zero. A small "visited" file is saved in the browser cache (Cache Storage)
   // Real-world time: read the server's clock (HTTP Date header) so a wrong device clock doesn't matter
   var OFFSET = 0;
   function NOW() { return Date.now() + OFFSET; }
@@ -269,14 +270,40 @@
     var timeout = new Promise(function (res) { setTimeout(res, 3000); });
     return Promise.race([req, timeout]);
   }
-  // No saving: every visit starts fresh at 3 days and 7 days. Old saved state from earlier versions is wiped.
-  var ANCHOR = NOW(), READY = false;
-  try { localStorage.removeItem('wanaConfig'); localStorage.removeItem('wanaStartV3'); } catch (e) {}
-  try { if (window.caches) caches.delete('wana-state').catch(function(){}); } catch (e) {}
-  syncTime().then(function () {
-    ANCHOR = NOW(); READY = true;
-    cycle(); setDates(); if (typeof fitDates === 'function') fitDates(); tick();
+  // config.json in the browser cache: when the visitor left and how much time had passed.
+  // On return: elapsed = saved elapsed + time away, so the clock continues where it was.
+  var STATE_CACHE = 'wana-state', STATE_URL = 'config.json', LS_KEY = 'wanaConfig', ANCHOR = NOW(), READY = false;
+  var RESET = /[?&]reset/.test(location.search);
+  function saveConfig() {
+    if (!READY) return;
+    var now = NOW(), elapsed = now - ANCHOR;
+    var cfg = { visited: true, leftAt: now, leftAtText: new Date(now).toString(), elapsedMs: elapsed,
+      remaining3d: Math.max(0, end1 - now), remaining7d: Math.max(0, end2 - now), price: now >= end1 ? 600 : 300 };
+    var data = JSON.stringify(cfg);
+    try { if (window.caches) caches.open(STATE_CACHE).then(function (c) {
+      return c.put(STATE_URL, new Response(data, { headers: { 'Content-Type': 'application/json' } })); }).catch(function(){}); } catch (e) {}
+  }
+  // Only config.json in the browser cache counts. No config.json = first visit = start at 3 and 7 days.
+  try { localStorage.removeItem(LS_KEY); localStorage.removeItem('wanaStartV3'); } catch (e) {}
+  function loadConfig() {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(STATE_CACHE).then(function (c) {
+      return (RESET ? c.delete(STATE_URL) : Promise.resolve()).then(function () { return c.match(STATE_URL); });
+    }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; });
+  }
+  syncTime().then(loadConfig).then(function (cfg) {
+    var now = NOW();
+    if (cfg && cfg.visited === true && typeof cfg.elapsedMs === 'number' && cfg.elapsedMs >= 0 && typeof cfg.leftAt === 'number') {
+      var away = Math.max(0, now - cfg.leftAt);            // time spent outside the site
+      ANCHOR = now - (cfg.elapsedMs + away);               // sum and continue
+    } else { ANCHOR = now; }                               // first visit: start from 3 and 7 days
+    READY = true;
+    cycle(); setDates(); if (typeof fitDates === 'function') fitDates(); tick(); saveConfig();
   });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveConfig(); });
+  window.addEventListener('pagehide', saveConfig);
+  window.addEventListener('beforeunload', saveConfig);
+  setInterval(saveConfig, 5000);
   var D3 = 3 * 86400000, D7 = 7 * 86400000;
   var start, end1, end2, start2;
   function cycle() { var now = NOW();
