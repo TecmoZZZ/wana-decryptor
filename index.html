@@ -315,8 +315,8 @@
     return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
   function fmtLeft(ms) { var s = Math.ceil(Math.max(0, ms) / 1000);
     return pad(Math.floor(s / 86400)) + ':' + pad(Math.floor(s % 86400 / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); }
-  function setDates(){ document.getElementById('d1').textContent = fmtDate(end1);
-    document.getElementById('d2').textContent = fmtDate(end2); }
+  function setDates(){ var t = NOW(); document.getElementById('d1').textContent = fmtDate(t);
+    document.getElementById('d2').textContent = fmtDate(t); }
   setDates();
   var BAR_H = 81; // bar y 36..116 inside frame
 
@@ -352,7 +352,8 @@
   }
   function tick() {
     var now = NOW();
-    if (now >= end2) { cycle(); setDates(); if (typeof fitDates==='function') fitDates(); }
+    if (now >= end2) { cycle(); }
+    setDates(); // live current date and time, seconds ticking
     document.getElementById('t1').innerHTML = lcdSVG(fmtLeft(end1 - now));
     document.getElementById('t2').innerHTML = lcdSVG(fmtLeft(end2 - now));
     var e1 = Math.min(1, Math.max(0, (now - start) / D3));
@@ -366,7 +367,7 @@
   function fitDates(){ ['d1','d2'].forEach(function(id){ var el=document.getElementById(id), fs=12; el.style.fontSize=fs+'px';
     while (el.scrollWidth > el.clientWidth && fs > 8) { fs -= 0.5; el.style.fontSize = fs + 'px'; } }); }
   fitDates(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDates);
-  tick(); setInterval(tick, 1000);
+  tick(); setInterval(tick, 250);
 
   function say(m) { document.getElementById('toastmsg').textContent = m; document.getElementById('toast').style.display = 'block'; }
   function hide() { document.getElementById('toast').style.display = 'none'; }
